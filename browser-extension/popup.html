@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="UTF-8" />
+    <title>SocialPilot Studio Companion</title>
+    <link rel="stylesheet" href="popup.css" />
+  </head>
+  <body>
+    <header>
+      <h1>SocialPilot Studio</h1>
+      <button id="openDashboardBtn" type="button">Buka Dashboard</button>
+    </header>
+
+    <section class="card">
+      <h2>Koneksi Backend</h2>
+      <input id="backendUrl" type="url" placeholder="http://localhost:8000" />
+      <input id="apiToken" type="password" placeholder="Bearer Token (dari menu Settings)" />
+      <button id="saveConfigBtn" type="button">Simpan &amp; Sinkronkan</button>
+      <p id="statusMsg" class="muted"></p>
+    </section>
+
+    <section class="card">
+      <h2>Quick Upload ke Media Library</h2>
+      <select id="workspaceSelect"></select>
+      <input id="videoFile" type="file" accept="video/*,image/*" />
+      <button id="uploadBtn" type="button">Unggah ke Backend</button>
+    </section>
+
+    <section class="card">
+      <h2>Upload Queue &amp; Scheduled Posts</h2>
+      <div id="queueList" class="list muted">Belum terhubung.</div>
+    </section>
+
+    <p class="footer-note">
+      Ekstensi ini adalah pendamping dashboard, bukan pengganti backend scheduler.
+    </p>
+    <script src="popup.js"></script>
+  </body>
+</html>

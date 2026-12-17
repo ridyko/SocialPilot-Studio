@@ -1,0 +1,42 @@
+# Environment & Secrets
+.env
+.env.local
+*.key
+*.pem
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Database & Local Storage
+*.db
+*.db-wal
+*.db-shm
+*.sqlite3
+storage/media/*
+storage/thumbnails/*
+storage/backups/*
+storage/AUTO-PUBLISHER/**/INCOMING/*
+storage/AUTO-PUBLISHER/**/PROCESSING/*
+storage/AUTO-PUBLISHER/**/READY/*
+storage/AUTO-PUBLISHER/**/PUBLISHED/*
+storage/AUTO-PUBLISHER/**/FAILED/*
+!storage/**/.gitkeep
+
+# Node / Frontend
+frontend/node_modules/
+frontend/dist/
+frontend/.vite/
+npm-debug.log*
+
+# OS / IDE
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
