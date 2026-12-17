@@ -244,9 +244,9 @@ def resumable_upload_video(
         }
 
 
-def upload_thumbnail(access_token: str, video_id: str, thumb_path: Path) -> bool:
+def upload_thumbnail_detail(access_token: str, video_id: str, thumb_path: Path) -> tuple[bool, str]:
     if not thumb_path.exists():
-        return False
+        return False, "File thumbnail tidak ditemukan."
     mime = "image/png" if thumb_path.suffix.lower() == ".png" else "image/jpeg"
     with httpx.Client(timeout=60.0) as client:
         resp = client.post(
@@ -255,7 +255,14 @@ def upload_thumbnail(access_token: str, video_id: str, thumb_path: Path) -> bool
             headers={"Authorization": f"Bearer {access_token}", "Content-Type": mime},
             content=thumb_path.read_bytes(),
         )
-        return resp.status_code in (200, 201)
+        if resp.status_code in (200, 201):
+            return True, "Thumbnail berhasil dipasang di YouTube."
+        return False, f"YouTube Thumbnail API HTTP {resp.status_code}: {resp.text[:300]}"
+
+
+def upload_thumbnail(access_token: str, video_id: str, thumb_path: Path) -> bool:
+    ok, _ = upload_thumbnail_detail(access_token, video_id, thumb_path)
+    return ok
 
 
 def add_video_to_playlist(access_token: str, playlist_id: str, video_id: str) -> bool:

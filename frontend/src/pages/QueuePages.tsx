@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Pause, Play, RefreshCw, XCircle, ExternalLink, CheckCircle2, AlertTriangle } from 'lucide-react';
+import { Pause, Play, RefreshCw, XCircle, ExternalLink, CheckCircle2, AlertTriangle, ImagePlus } from 'lucide-react';
 import { apiFetch } from '../lib/api';
 import { useToast } from '../components/ui/Toast';
 import type { UploadJobItem, Workspace } from '../types';
@@ -87,6 +87,21 @@ export function QueuePages({ mode, workspace }: Props) {
     await apiFetch(`/api/v1/posts/${postId}/approve`, { method: 'POST' });
     pushToast('success', 'Konten Disetujui', 'Konten masuk ke antrean publikasi.');
     await loadJobs();
+  };
+
+  const uploadThumbnailForPublished = async (postPlatformId: number, file: File) => {
+    const fd = new FormData();
+    fd.append('file', file);
+    try {
+      const res = await apiFetch<{ message: string }>(`/api/v1/posts/targets/${postPlatformId}/thumbnail`, {
+        method: 'POST',
+        body: fd,
+      });
+      pushToast('success', 'Thumbnail Terpasang', res.message);
+      await loadJobs();
+    } catch (err) {
+      pushToast('error', 'Gagal Pasang Thumbnail', err instanceof Error ? err.message : 'Error');
+    }
   };
 
   return (
@@ -182,16 +197,34 @@ export function QueuePages({ mode, workspace }: Props) {
               )}
 
               {j.publish_results.map((r, idx) => (
-                <div key={idx} className="rounded-xl bg-emerald-50/70 dark:bg-emerald-950/20 border border-emerald-200 dark:border-emerald-900 p-3 text-xs space-y-1">
-                  <div className="flex items-center justify-between">
+                <div key={idx} className="rounded-xl bg-emerald-50/70 dark:bg-emerald-950/20 border border-emerald-200 dark:border-emerald-900 p-3 text-xs space-y-1.5">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
                     <span className="font-semibold text-emerald-800 dark:text-emerald-300">
                       ID: {r.external_post_id} · Privasi Aktual: {r.actual_privacy_status}
                     </span>
-                    {r.external_url && (
-                      <a href={r.external_url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-indigo-600 dark:text-indigo-400 hover:underline">
-                        Buka <ExternalLink className="w-3 h-3" />
-                      </a>
-                    )}
+                    <div className="flex items-center gap-3">
+                      {j.platform === 'youtube' && r.external_post_id && (
+                        <label className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white cursor-pointer font-semibold">
+                          <ImagePlus className="w-3.5 h-3.5" />
+                          <span>Pasang Thumbnail</span>
+                          <input
+                            type="file"
+                            accept="image/jpeg,image/png"
+                            className="hidden"
+                            onChange={(e) => {
+                              const f = e.target.files?.[0];
+                              if (f) uploadThumbnailForPublished(j.post_platform_id, f);
+                              e.target.value = '';
+                            }}
+                          />
+                        </label>
+                      )}
+                      {r.external_url && (
+                        <a href={r.external_url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-indigo-600 dark:text-indigo-400 hover:underline">
+                          Buka <ExternalLink className="w-3 h-3" />
+                        </a>
+                      )}
+                    </div>
                   </div>
                   {r.platform_notice && <p className="text-amber-700 dark:text-amber-300">{r.platform_notice}</p>}
                 </div>

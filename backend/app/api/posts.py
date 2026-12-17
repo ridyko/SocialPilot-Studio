@@ -1,18 +1,22 @@
 """Universal Post Composer, Approval, Content Calendar, and Scheduling API."""
 from __future__ import annotations
 
+from pathlib import Path
 import uuid
 from datetime import datetime, timezone
 from typing import Optional
 from zoneinfo import ZoneInfo, available_timezones
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
+from fastapi import APIRouter, Depends, File, HTTPException, Query, Request, UploadFile, status
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
+from app.config import get_settings
 from app.database import get_db
+from app.integrations.youtube import client as yt_client
 from app.models import MediaFile, Post, PostPlatform, PublishResult, SocialAccount, UploadJob, User, Workspace
 from app.security.auth import get_current_user, log_audit
+from app.workers.upload_worker import upload_worker
 
 router = APIRouter(prefix="/api/v1/posts", tags=["posts"])
 
@@ -402,3 +406,66 @@ def calendar_events(
             "social_account_id": pp.social_account_id,
         })
     return {"events": events}
+
+
+@router.post("/targets/{post_platform_id}/thumbnail")
+async def upload_published_thumbnail(
+    post_platform_id: int,
+    request: Request,
+    file: UploadFile = File(...),
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+):
+    """Upload or update custom thumbnail for an already-published YouTube video."""
+    pp = db.query(PostPlatform).filter(PostPlatform.id == post_platform_id).first()
+    if not pp:
+        raise HTTPException(status_code=404, detail="Target post tidak ditemukan.")
+    if pp.platform != "youtube":
+        raise HTTPException(status_code=400, detail="Update thumbnail pasca-upload saat ini hanya didukung untuk YouTube.")
+
+    pub = (
+        db.query(PublishResult)
+        .filter(PublishResult.post_platform_id == pp.id, PublishResult.external_post_id != "")
+        .first()
+    )
+    if not pub:
+        raise HTTPException(status_code=400, detail="Video belum memiliki Video ID YouTube (belum terunggah).")
+
+    acct = db.query(SocialAccount).filter(SocialAccount.id == pp.social_account_id).first() if pp.social_account_id else None
+    if not acct:
+        raise HTTPException(status_code=400, detail="Akun YouTube terkait tidak ditemukan.")
+
+    ext = Path(file.filename or "thumb.jpg").suffix.lower()
+    if ext not in {".jpg", ".jpeg", ".png"}:
+        raise HTTPException(status_code=400, detail="Format thumbnail harus JPG atau PNG.")
+
+    raw_bytes = await file.read()
+    await file.close()
+    if len(raw_bytes) > 2 * 1024 * 1024:
+        raise HTTPException(status_code=400, detail="Ukuran thumbnail YouTube maksimal 2 MB.")
+
+    settings = get_settings()
+    thumb_path = settings.thumbnails_dir / f"custom_{pp.id}_{uuid.uuid4().hex[:8]}{ext}"
+    thumb_path.write_bytes(raw_bytes)
+
+    try:
+        token = upload_worker._ensure_fresh_access_token(db, acct)
+        ok, msg = yt_client.upload_thumbnail_detail(token, pub.external_post_id, thumb_path)
+    except Exception as exc:
+        raise HTTPException(status_code=502, detail=str(exc))
+
+    if not ok:
+        raise HTTPException(status_code=502, detail=msg)
+
+    pp.custom_thumbnail_path = str(thumb_path)
+    db.commit()
+    log_audit(
+        db,
+        action="post.thumbnail_updated",
+        user_id=user.id,
+        workspace_id=pp.post.workspace_id,
+        entity_type="post_platform",
+        entity_id=pp.id,
+        ip_address=request.client.host if request.client else "local",
+    )
+    return {"message": msg, "video_id": pub.external_post_id}
