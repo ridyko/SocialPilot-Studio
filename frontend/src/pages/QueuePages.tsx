@@ -149,7 +149,7 @@ export function QueuePages({ mode, workspace }: Props) {
                   </div>
                   <p className="text-xs text-slate-500 mt-1">
                     Job #{j.id} · Akun: <b>{j.account_name}</b> · Retry: {j.retry_count}/{j.max_retries}
-                    {j.scheduled_for && ` · Jadwal: ${new Date(j.scheduled_for).toLocaleString('id-ID')}`}
+                    {j.scheduled_for && ` · Jadwal: ${new Date(j.scheduled_for).toLocaleString('id-ID', { timeZone: workspace?.timezone || undefined })} (${workspace?.timezone || 'Lokal'})`}
                   </p>
                 </div>
 

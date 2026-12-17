@@ -1,6 +1,7 @@
 """Upload Queue management API: inspect, retry (with duplicate check), cancel, pause/resume."""
 from __future__ import annotations
 
+from datetime import timezone
 from typing import Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
@@ -12,6 +13,14 @@ from app.security.auth import get_current_user, log_audit
 from app.workers.upload_worker import upload_worker
 
 router = APIRouter(prefix="/api/v1/queue", tags=["queue"])
+
+
+def _iso_utc(dt) -> Optional[str]:
+    if not dt:
+        return None
+    if dt.tzinfo is None:
+        dt = dt.replace(tzinfo=timezone.utc)
+    return dt.astimezone(timezone.utc).isoformat()
 
 
 def _serialize_job(db: Session, job: UploadJob) -> dict:
@@ -32,10 +41,10 @@ def _serialize_job(db: Session, job: UploadJob) -> dict:
         "progress_pct": job.progress_pct,
         "retry_count": job.retry_count,
         "max_retries": job.max_retries,
-        "scheduled_for": job.scheduled_for.isoformat() if job.scheduled_for else None,
-        "next_retry_at": job.next_retry_at.isoformat() if job.next_retry_at else None,
-        "started_at": job.started_at.isoformat() if job.started_at else None,
-        "completed_at": job.completed_at.isoformat() if job.completed_at else None,
+        "scheduled_for": _iso_utc(job.scheduled_for),
+        "next_retry_at": _iso_utc(job.next_retry_at),
+        "started_at": _iso_utc(job.started_at),
+        "completed_at": _iso_utc(job.completed_at),
         "error_code": job.error_code,
         "error_message": job.error_message,
         "attempts": [
@@ -43,8 +52,8 @@ def _serialize_job(db: Session, job: UploadJob) -> dict:
                 "id": a.id,
                 "attempt_number": a.attempt_number,
                 "status": a.status,
-                "started_at": a.started_at.isoformat() if a.started_at else None,
-                "finished_at": a.finished_at.isoformat() if a.finished_at else None,
+                "started_at": _iso_utc(a.started_at),
+                "finished_at": _iso_utc(a.finished_at),
                 "response_summary": a.response_summary,
                 "error_detail": a.error_detail,
             }
@@ -57,11 +66,11 @@ def _serialize_job(db: Session, job: UploadJob) -> dict:
                 "actual_privacy_status": r.actual_privacy_status,
                 "publish_state": r.publish_state,
                 "platform_notice": r.platform_notice,
-                "published_at": r.published_at.isoformat() if r.published_at else None,
+                "published_at": _iso_utc(r.published_at),
             }
             for r in results
         ],
-        "created_at": job.created_at.isoformat() if job.created_at else None,
+        "created_at": _iso_utc(job.created_at),
     }
 
 

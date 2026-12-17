@@ -60,6 +60,14 @@ class RescheduleRequest(BaseModel):
     timezone: str = "Asia/Jakarta"
 
 
+def _iso_utc(dt: Optional[datetime]) -> Optional[str]:
+    if not dt:
+        return None
+    if dt.tzinfo is None:
+        dt = dt.replace(tzinfo=timezone.utc)
+    return dt.astimezone(timezone.utc).isoformat()
+
+
 def _parse_scheduled_dt(iso_str: Optional[str], tz_name: str) -> Optional[datetime]:
     if not iso_str:
         return None
@@ -119,7 +127,7 @@ def _serialize_post(db: Session, post: Post) -> dict:
             "allow_stitch": pp.allow_stitch,
             "tiktok_publish_mode": pp.tiktok_publish_mode,
             "commercial_content": pp.commercial_content_json,
-            "scheduled_at": pp.scheduled_at.isoformat() if pp.scheduled_at else None,
+            "scheduled_at": _iso_utc(pp.scheduled_at),
             "timezone": pp.timezone,
             "status": pp.status,
             "user_consent_confirmed": pp.user_consent_confirmed,
@@ -401,7 +409,7 @@ def calendar_events(
             "platform": pp.platform,
             "title": pp.title or pp.post.title,
             "status": pp.status,
-            "scheduled_at": dt.isoformat() if dt else None,
+            "scheduled_at": _iso_utc(dt),
             "timezone": pp.timezone,
             "social_account_id": pp.social_account_id,
         })
