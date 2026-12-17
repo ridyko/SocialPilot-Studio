@@ -29,7 +29,7 @@ export function MediaLibraryPage({ workspace }: Props) {
   const [search, setSearch] = useState('');
   const [aspectFilter, setAspectFilter] = useState('');
   const [sort, setSort] = useState('newest');
-  const [usageTab, setUsageTab] = useState<'ready' | 'used' | 'all'>('ready');
+  const [usageTab, setUsageTab] = useState<'videos' | 'thumbnails' | 'used' | 'all'>('videos');
   const [selectedIds, setSelectedIds] = useState<number[]>([]);
   const [uploading, setUploading] = useState(false);
   const [dragOver, setDragOver] = useState(false);
@@ -108,9 +108,17 @@ export function MediaLibraryPage({ workspace }: Props) {
     setSelectedIds((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
   };
 
-  const readyItems = items.filter((m) => m.usage_status === 'ready');
+  const readyVideos = items.filter((m) => m.media_kind === 'video' && m.usage_status === 'ready');
+  const readyThumbnails = items.filter((m) => m.media_kind === 'image' && m.usage_status === 'ready');
   const usedItems = items.filter((m) => m.usage_status !== 'ready');
-  const visibleItems = usageTab === 'ready' ? readyItems : usageTab === 'used' ? usedItems : items;
+  const visibleItems =
+    usageTab === 'videos'
+      ? readyVideos
+      : usageTab === 'thumbnails'
+        ? readyThumbnails
+        : usageTab === 'used'
+          ? usedItems
+          : items;
 
   return (
     <div className="space-y-6">
@@ -208,17 +216,27 @@ export function MediaLibraryPage({ workspace }: Props) {
         </div>
       </div>
 
-      {/* Usage Tabs: Belum Diposting vs Sudah Dijadwalkan/Diposting */}
+      {/* Usage Tabs: Pisahkan Video Siap Posting, Thumbnail, dan Sudah Dijadwalkan/Diposting */}
       <div className="flex flex-wrap items-center gap-2 border-b border-slate-200 dark:border-slate-800 pb-3">
         <button
-          onClick={() => setUsageTab('ready')}
+          onClick={() => setUsageTab('videos')}
           className={`px-3.5 py-2 rounded-xl text-xs font-semibold transition ${
-            usageTab === 'ready'
+            usageTab === 'videos'
               ? 'bg-indigo-600 text-white shadow-sm'
               : 'bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300'
           }`}
         >
-          Belum Diposting ({readyItems.length})
+          Video Siap Posting ({readyVideos.length})
+        </button>
+        <button
+          onClick={() => setUsageTab('thumbnails')}
+          className={`px-3.5 py-2 rounded-xl text-xs font-semibold transition ${
+            usageTab === 'thumbnails'
+              ? 'bg-sky-600 text-white shadow-sm'
+              : 'bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300'
+          }`}
+        >
+          Thumbnail / Gambar ({readyThumbnails.length})
         </button>
         <button
           onClick={() => setUsageTab('used')}
@@ -245,9 +263,11 @@ export function MediaLibraryPage({ workspace }: Props) {
       {/* Items */}
       {visibleItems.length === 0 ? (
         <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-12 text-center text-sm text-slate-500">
-          {usageTab === 'ready'
+          {usageTab === 'videos'
             ? 'Semua video di workspace ini sudah dijadwalkan atau diposting. Unggah video baru atau cek tab "Sudah Dijadwalkan / Diposting".'
-            : 'Belum ada media pada kategori ini.'}
+            : usageTab === 'thumbnails'
+              ? 'Belum ada thumbnail/gambar yang belum terpakai.'
+              : 'Belum ada media pada kategori ini.'}
         </div>
       ) : view === 'grid' ? (
         <div className="grid sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">

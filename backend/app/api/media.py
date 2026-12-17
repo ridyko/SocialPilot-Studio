@@ -31,16 +31,27 @@ def _safe_storage_filename(name: str) -> str:
 
 
 def _serialize_media(db: Session, m: MediaFile) -> dict:
-    # Find published/scheduled platforms for badges & usage_status
+    # Find published/scheduled platforms for badges & usage_status (including custom thumbnails)
     published_platforms = []
     posts = db.query(Post).filter(Post.media_file_id == m.id).all()
     post_ids = [p.id for p in posts]
     active_statuses: set[str] = set()
+    seen_pp_ids: set[int] = set()
+
     if post_ids:
         pps = db.query(PostPlatform).filter(PostPlatform.post_id.in_(post_ids)).all()
         for pp in pps:
+            seen_pp_ids.add(pp.id)
             published_platforms.append({"platform": pp.platform, "status": pp.status})
             active_statuses.add(pp.status)
+
+    # Also check if this media file was used as a custom_thumbnail_path
+    if m.file_path:
+        thumb_pps = db.query(PostPlatform).filter(PostPlatform.custom_thumbnail_path == m.file_path).all()
+        for pp in thumb_pps:
+            if pp.id not in seen_pp_ids:
+                published_platforms.append({"platform": pp.platform, "status": pp.status})
+                active_statuses.add(pp.status)
 
     if active_statuses & {"Published", "Awaiting Manual Publishing"}:
         usage_status = "published"
