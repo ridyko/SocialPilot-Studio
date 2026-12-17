@@ -293,7 +293,8 @@ def approve_post(
 
     for pp in post.platforms:
         pp.user_consent_confirmed = True
-        target_status = "Scheduled" if (pp.scheduled_at and pp.scheduled_at > now) else "Queued"
+        pp_sched = pp.scheduled_at.replace(tzinfo=timezone.utc) if (pp.scheduled_at and pp.scheduled_at.tzinfo is None) else pp.scheduled_at
+        target_status = "Scheduled" if (pp_sched and pp_sched > now) else "Queued"
         pp.status = target_status
         existing_job = db.query(UploadJob).filter(UploadJob.post_platform_id == pp.id).first()
         if existing_job:

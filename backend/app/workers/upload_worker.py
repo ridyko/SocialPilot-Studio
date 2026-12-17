@@ -34,6 +34,14 @@ from app.services.notifications import create_notification
 logger = logging.getLogger("socialpilot.worker")
 
 
+def _as_utc(dt: Optional[datetime]) -> Optional[datetime]:
+    if dt is None:
+        return None
+    if dt.tzinfo is None:
+        return dt.replace(tzinfo=timezone.utc)
+    return dt.astimezone(timezone.utc)
+
+
 class UploadQueueWorker:
     def __init__(self) -> None:
         self._stop_event = threading.Event()
@@ -280,8 +288,9 @@ class UploadQueueWorker:
             # Execute official platform upload
             if pp.platform == "youtube":
                 publish_at_iso = None
-                if pp.scheduled_at and pp.scheduled_at > datetime.now(timezone.utc) + timedelta(minutes=2):
-                    publish_at_iso = pp.scheduled_at.astimezone(timezone.utc).isoformat().replace("+00:00", "Z")
+                sched_utc = _as_utc(pp.scheduled_at)
+                if sched_utc and sched_utc > datetime.now(timezone.utc) + timedelta(minutes=2):
+                    publish_at_iso = sched_utc.isoformat().replace("+00:00", "Z")
 
                 desc_full = f"{pp.description}\n\n{pp.hashtags}".strip()
                 res = yt_client.resumable_upload_video(
@@ -368,8 +377,9 @@ class UploadQueueWorker:
                 gver = (meta_cfg.extra_config_json or {}).get("graph_api_version", "v22.0") if meta_cfg else "v22.0"
                 desc_full = f"{pp.caption or pp.description}\n\n{pp.hashtags}".strip()
                 sched_ts = None
-                if pp.scheduled_at and pp.scheduled_at > datetime.now(timezone.utc) + timedelta(minutes=11):
-                    sched_ts = int(pp.scheduled_at.timestamp())
+                fb_sched_utc = _as_utc(pp.scheduled_at)
+                if fb_sched_utc and fb_sched_utc > datetime.now(timezone.utc) + timedelta(minutes=11):
+                    sched_ts = int(fb_sched_utc.timestamp())
 
                 if pp.content_format == "reel" or media.aspect_ratio == "9:16":
                     fb_res = fb_client.publish_facebook_reel(
