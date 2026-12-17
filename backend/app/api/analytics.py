@@ -13,7 +13,8 @@ from app.integrations.instagram import client as ig_client
 from app.integrations.youtube import client as yt_client
 from app.models import AnalyticsSnapshot, ApiConfiguration, PublishResult, SocialAccount, UploadJob, User
 from app.security.auth import get_current_user
-from app.security.crypto import decrypt_secret
+from app.security.crypto import decrypt_secret, encrypt_secret
+from app.workers.upload_worker import upload_worker
 
 router = APIRouter(prefix="/api/v1/analytics", tags=["analytics"])
 
@@ -143,17 +144,18 @@ def sync_real_analytics(
 
     synced = []
     for acct in accounts:
-        token = decrypt_secret(acct.oauth_token.access_token_enc) if acct.oauth_token else None
-        if not token:
+        try:
+            token = upload_worker._ensure_fresh_access_token(db, acct)
+        except Exception as exc:
             snap = AnalyticsSnapshot(
                 workspace_id=acct.workspace_id,
                 social_account_id=acct.id,
                 platform=acct.platform,
                 data_available=False,
-                unavailability_reason="Access token tidak tersedia atau kedaluwarsa.",
+                unavailability_reason=str(exc),
             )
             db.add(snap)
-            synced.append({"account": acct.display_name, "platform": acct.platform, "available": False})
+            synced.append({"account": acct.display_name, "platform": acct.platform, "available": False, "reason": str(exc)})
             continue
 
         if acct.platform == "youtube":
