@@ -29,6 +29,7 @@ export function MediaLibraryPage({ workspace }: Props) {
   const [search, setSearch] = useState('');
   const [aspectFilter, setAspectFilter] = useState('');
   const [sort, setSort] = useState('newest');
+  const [usageTab, setUsageTab] = useState<'ready' | 'used' | 'all'>('ready');
   const [selectedIds, setSelectedIds] = useState<number[]>([]);
   const [uploading, setUploading] = useState(false);
   const [dragOver, setDragOver] = useState(false);
@@ -106,6 +107,10 @@ export function MediaLibraryPage({ workspace }: Props) {
   const toggleSelect = (id: number) => {
     setSelectedIds((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
   };
+
+  const readyItems = items.filter((m) => m.usage_status === 'ready');
+  const usedItems = items.filter((m) => m.usage_status !== 'ready');
+  const visibleItems = usageTab === 'ready' ? readyItems : usageTab === 'used' ? usedItems : items;
 
   return (
     <div className="space-y-6">
@@ -203,14 +208,50 @@ export function MediaLibraryPage({ workspace }: Props) {
         </div>
       </div>
 
+      {/* Usage Tabs: Belum Diposting vs Sudah Dijadwalkan/Diposting */}
+      <div className="flex flex-wrap items-center gap-2 border-b border-slate-200 dark:border-slate-800 pb-3">
+        <button
+          onClick={() => setUsageTab('ready')}
+          className={`px-3.5 py-2 rounded-xl text-xs font-semibold transition ${
+            usageTab === 'ready'
+              ? 'bg-indigo-600 text-white shadow-sm'
+              : 'bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300'
+          }`}
+        >
+          Belum Diposting ({readyItems.length})
+        </button>
+        <button
+          onClick={() => setUsageTab('used')}
+          className={`px-3.5 py-2 rounded-xl text-xs font-semibold transition ${
+            usageTab === 'used'
+              ? 'bg-emerald-600 text-white shadow-sm'
+              : 'bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300'
+          }`}
+        >
+          Sudah Dijadwalkan / Diposting ({usedItems.length})
+        </button>
+        <button
+          onClick={() => setUsageTab('all')}
+          className={`px-3.5 py-2 rounded-xl text-xs font-semibold transition ${
+            usageTab === 'all'
+              ? 'bg-slate-700 text-white shadow-sm'
+              : 'bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300'
+          }`}
+        >
+          Semua ({items.length})
+        </button>
+      </div>
+
       {/* Items */}
-      {items.length === 0 ? (
+      {visibleItems.length === 0 ? (
         <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-12 text-center text-sm text-slate-500">
-          Belum ada media di workspace ini.
+          {usageTab === 'ready'
+            ? 'Semua video di workspace ini sudah dijadwalkan atau diposting. Unggah video baru atau cek tab "Sudah Dijadwalkan / Diposting".'
+            : 'Belum ada media pada kategori ini.'}
         </div>
       ) : view === 'grid' ? (
         <div className="grid sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
-          {items.map((m) => (
+          {visibleItems.map((m) => (
             <div
               key={m.id}
               className={`rounded-2xl border bg-white dark:bg-slate-900 overflow-hidden transition ${
@@ -263,6 +304,18 @@ export function MediaLibraryPage({ workspace }: Props) {
                     </button>
                   )}
                 </div>
+                {m.platform_badges.length > 0 && (
+                  <div className="flex flex-wrap gap-1 pt-1">
+                    {m.platform_badges.map((b, i) => (
+                      <span
+                        key={i}
+                        className="px-1.5 py-0.5 rounded bg-emerald-100 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-300 text-[10px] font-semibold uppercase"
+                      >
+                        {b.platform}: {b.status}
+                      </span>
+                    ))}
+                  </div>
+                )}
               </div>
             </div>
           ))}
@@ -283,7 +336,7 @@ export function MediaLibraryPage({ workspace }: Props) {
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-              {items.map((m) => (
+              {visibleItems.map((m) => (
                 <tr key={m.id} className="hover:bg-slate-50/70 dark:hover:bg-slate-800/30">
                   <td className="p-3">
                     <input type="checkbox" checked={selectedIds.includes(m.id)} onChange={() => toggleSelect(m.id)} />

@@ -106,6 +106,7 @@ export function CreatePostPage({ workspace }: Props) {
   }, [workspace?.id]);
 
   const selectedMedia = mediaList.find((m) => m.id === selectedMediaId) || null;
+  const readyVideos = mediaList.filter((m) => m.media_kind === 'video' && m.usage_status === 'ready');
 
   const handleQuickUpload = async (files: FileList | null) => {
     if (!files || !files[0] || !workspace) return;
@@ -261,8 +262,8 @@ export function CreatePostPage({ workspace }: Props) {
               onChange={(e) => setSelectedMediaId(e.target.value ? Number(e.target.value) : null)}
               className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs"
             >
-              <option value="">— Atau pilih dari Media Library ({mediaList.length}) —</option>
-              {mediaList.map((m) => (
+              <option value="">— Atau pilih video siap posting ({readyVideos.length}) —</option>
+              {readyVideos.map((m) => (
                 <option key={m.id} value={m.id}>
                   {m.original_filename} ({m.aspect_ratio}, {formatDuration(m.duration_sec)})
                 </option>

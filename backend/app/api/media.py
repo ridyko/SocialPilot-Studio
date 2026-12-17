@@ -31,14 +31,23 @@ def _safe_storage_filename(name: str) -> str:
 
 
 def _serialize_media(db: Session, m: MediaFile) -> dict:
-    # Find published platforms for badges
+    # Find published/scheduled platforms for badges & usage_status
     published_platforms = []
     posts = db.query(Post).filter(Post.media_file_id == m.id).all()
     post_ids = [p.id for p in posts]
+    active_statuses: set[str] = set()
     if post_ids:
         pps = db.query(PostPlatform).filter(PostPlatform.post_id.in_(post_ids)).all()
         for pp in pps:
             published_platforms.append({"platform": pp.platform, "status": pp.status})
+            active_statuses.add(pp.status)
+
+    if active_statuses & {"Published", "Awaiting Manual Publishing"}:
+        usage_status = "published"
+    elif active_statuses & {"Scheduled", "Queued", "Validating", "Processing", "Uploading", "Awaiting Platform Processing"}:
+        usage_status = "scheduled"
+    else:
+        usage_status = "ready"
 
     return {
         "id": m.id,
@@ -63,6 +72,7 @@ def _serialize_media(db: Session, m: MediaFile) -> dict:
         "thumbnail_url": f"/api/v1/media/{m.id}/thumbnail" if m.thumbnail_path else None,
         "stream_url": f"/api/v1/media/{m.id}/stream",
         "platform_badges": published_platforms,
+        "usage_status": usage_status,
         "created_at": m.created_at.isoformat() if m.created_at else None,
     }
 
