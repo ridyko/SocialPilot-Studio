@@ -9,7 +9,7 @@ echo "Tekan Ctrl+C untuk menghentikan kedua server."
 
 trap 'kill 0' EXIT
 
-(cd "$ROOT_DIR/backend" && .venv/bin/uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload) &
+(cd "$ROOT_DIR/backend" && .venv/bin/uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload --reload-dir app) &
 (cd "$ROOT_DIR/frontend" && npm run dev -- --host) &
 
 wait
