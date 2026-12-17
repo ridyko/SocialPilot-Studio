@@ -1,6 +1,7 @@
 """Media Library API: upload, SHA-256 duplicate detection, FFprobe metadata, thumbnails, streaming, optional conversion."""
 from __future__ import annotations
 
+import re
 import shutil
 import uuid
 from pathlib import Path
@@ -20,6 +21,13 @@ from app.utils.video import compute_sha256, convert_video_copy, generate_thumbna
 router = APIRouter(prefix="/api/v1/media", tags=["media"])
 
 ALLOWED_EXTENSIONS = {".mp4", ".mov", ".mkv", ".webm", ".m4v", ".jpg", ".jpeg", ".png", ".webp"}
+
+
+def _safe_storage_filename(name: str) -> str:
+    """Sanitize filename for cross-platform safety (Windows forbids <>:\"/\\|?*)."""
+    cleaned = re.sub(r'[<>:"/\\|?*\x00-\x1f]+', "_", name)
+    cleaned = re.sub(r"\s+", " ", cleaned).strip(" .")
+    return cleaned or "media.mp4"
 
 
 def _serialize_media(db: Session, m: MediaFile) -> dict:
@@ -119,7 +127,8 @@ async def upload_media(
         raise HTTPException(status_code=400, detail=f"Format file '{ext}' tidak didukung. Gunakan MP4, MOV, MKV, WebM, JPG, atau PNG.")
 
     settings = get_settings()
-    stored_name = f"{uuid.uuid4().hex}_{orig_name}"
+    safe_name = _safe_storage_filename(orig_name)
+    stored_name = f"{uuid.uuid4().hex}_{safe_name}"
     dest_path = settings.media_dir / stored_name
 
     # Stream file safely to disk
@@ -230,7 +239,7 @@ def convert_media(
 
     settings = get_settings()
     new_orig = f"{Path(media.original_filename).stem}_converted.mp4"
-    stored_name = f"{uuid.uuid4().hex}_{new_orig}"
+    stored_name = f"{uuid.uuid4().hex}_{_safe_storage_filename(new_orig)}"
     out_path = settings.media_dir / stored_name
 
     ok, msg = convert_video_copy(Path(media.file_path), out_path, crf=payload.crf, max_height=payload.max_height)
