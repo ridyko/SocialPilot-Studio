@@ -35,6 +35,7 @@ class PlatformTargetInput(BaseModel):
     allow_stitch: bool = True
     tiktok_publish_mode: str = "inbox"  # direct, inbox, manual
     commercial_content: dict = Field(default_factory=dict)
+    custom_thumbnail_media_id: Optional[int] = None
     scheduled_at: Optional[str] = None  # ISO datetime string
     timezone: str = "Asia/Jakarta"
 
@@ -228,6 +229,12 @@ def create_post(
         if payload.action == "schedule" and not sched_utc:
             raise HTTPException(status_code=400, detail=f"Waktu jadwal wajib diisi untuk target {t.platform}.")
 
+        custom_thumb_path = None
+        if t.custom_thumbnail_media_id:
+            thumb_media = db.query(MediaFile).filter(MediaFile.id == t.custom_thumbnail_media_id).first()
+            if thumb_media:
+                custom_thumb_path = thumb_media.file_path
+
         idem = f"pp-{ws.id}-{post.id}-{t.platform}-{uuid.uuid4().hex[:10]}"
         pp = PostPlatform(
             post_id=post.id,
@@ -248,6 +255,7 @@ def create_post(
             allow_stitch=t.allow_stitch,
             tiktok_publish_mode=t.tiktok_publish_mode,
             commercial_content_json=t.commercial_content,
+            custom_thumbnail_path=custom_thumb_path,
             scheduled_at=sched_utc,
             timezone=t.timezone or ws.timezone,
             status=post_status,

@@ -39,6 +39,8 @@ interface TargetState {
   tiktok_publish_mode: 'inbox' | 'direct' | 'manual';
   branded_content: boolean;
   your_brand: boolean;
+  custom_thumbnail_media_id: number | null;
+  custom_thumbnail_preview: string | null;
   scheduled_at: string;
 }
 
@@ -61,25 +63,25 @@ export function CreatePostPage({ workspace }: Props) {
       enabled: true, social_account_id: null, content_format: 'short', title: '', description: '', caption: '',
       hashtags: '', privacy_status: 'private', made_for_kids: false, category_id: '22', playlist_id: '',
       allow_comments: true, allow_duet: true, allow_stitch: true, tiktok_publish_mode: 'inbox',
-      branded_content: false, your_brand: false, scheduled_at: '',
+      branded_content: false, your_brand: false, custom_thumbnail_media_id: null, custom_thumbnail_preview: null, scheduled_at: '',
     },
     instagram: {
       enabled: false, social_account_id: null, content_format: 'reel', title: '', description: '', caption: '',
       hashtags: '', privacy_status: 'public', made_for_kids: false, category_id: '22', playlist_id: '',
       allow_comments: true, allow_duet: true, allow_stitch: true, tiktok_publish_mode: 'inbox',
-      branded_content: false, your_brand: false, scheduled_at: '',
+      branded_content: false, your_brand: false, custom_thumbnail_media_id: null, custom_thumbnail_preview: null, scheduled_at: '',
     },
     tiktok: {
       enabled: false, social_account_id: null, content_format: 'short', title: '', description: '', caption: '',
       hashtags: '', privacy_status: 'SELF_ONLY', made_for_kids: false, category_id: '22', playlist_id: '',
       allow_comments: true, allow_duet: true, allow_stitch: true, tiktok_publish_mode: 'inbox',
-      branded_content: false, your_brand: false, scheduled_at: '',
+      branded_content: false, your_brand: false, custom_thumbnail_media_id: null, custom_thumbnail_preview: null, scheduled_at: '',
     },
     facebook: {
       enabled: false, social_account_id: null, content_format: 'reel', title: '', description: '', caption: '',
       hashtags: '', privacy_status: 'public', made_for_kids: false, category_id: '22', playlist_id: '',
       allow_comments: true, allow_duet: true, allow_stitch: true, tiktok_publish_mode: 'inbox',
-      branded_content: false, your_brand: false, scheduled_at: '',
+      branded_content: false, your_brand: false, custom_thumbnail_media_id: null, custom_thumbnail_preview: null, scheduled_at: '',
     },
   });
 
@@ -205,6 +207,7 @@ export function CreatePostPage({ workspace }: Props) {
             branded_content: targets[p].branded_content,
             your_brand: targets[p].your_brand,
           },
+          custom_thumbnail_media_id: targets[p].custom_thumbnail_media_id,
           scheduled_at: targets[p].scheduled_at || null,
           timezone: workspace.timezone,
         })),
@@ -395,28 +398,61 @@ export function CreatePostPage({ workspace }: Props) {
 
                     {/* Platform-specific controls */}
                     {p === 'youtube' && (
-                      <div className="flex flex-wrap items-center gap-3 text-xs">
-                        <select
-                          value={t.privacy_status}
-                          onChange={(e) => updateT({ privacy_status: e.target.value })}
-                          className="px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900"
-                        >
-                          <option value="private">Private</option>
-                          <option value="unlisted">Unlisted</option>
-                          <option value="public">Public</option>
-                        </select>
-                        <select
-                          value={t.content_format}
-                          onChange={(e) => updateT({ content_format: e.target.value })}
-                          className="px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900"
-                        >
-                          <option value="short">YouTube Shorts</option>
-                          <option value="video">Video Panjang</option>
-                        </select>
-                        <label className="inline-flex items-center gap-1.5">
-                          <input type="checkbox" checked={t.made_for_kids} onChange={(e) => updateT({ made_for_kids: e.target.checked })} />
-                          Made for Kids
-                        </label>
+                      <div className="space-y-2.5 text-xs">
+                        <div className="flex flex-wrap items-center gap-3">
+                          <select
+                            value={t.privacy_status}
+                            onChange={(e) => updateT({ privacy_status: e.target.value })}
+                            className="px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900"
+                          >
+                            <option value="private">Private</option>
+                            <option value="unlisted">Unlisted</option>
+                            <option value="public">Public</option>
+                          </select>
+                          <select
+                            value={t.content_format}
+                            onChange={(e) => updateT({ content_format: e.target.value })}
+                            className="px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900"
+                          >
+                            <option value="short">YouTube Shorts</option>
+                            <option value="video">Video Panjang</option>
+                          </select>
+                          <label className="inline-flex items-center gap-1.5">
+                            <input type="checkbox" checked={t.made_for_kids} onChange={(e) => updateT({ made_for_kids: e.target.checked })} />
+                            Made for Kids
+                          </label>
+                        </div>
+                        <div className="flex flex-wrap items-center gap-3 pt-1">
+                          <label className="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg border border-dashed border-slate-300 dark:border-slate-700 cursor-pointer hover:border-indigo-500 bg-white dark:bg-slate-900">
+                            <Upload className="w-3.5 h-3.5 text-indigo-500" />
+                            <span>{t.custom_thumbnail_media_id ? 'Ganti Custom Thumbnail' : 'Upload Custom Thumbnail (JPG/PNG)'}</span>
+                            <input
+                              type="file"
+                              accept="image/jpeg,image/png"
+                              className="hidden"
+                              onChange={async (e) => {
+                                const f = e.target.files?.[0];
+                                if (!f || !workspace) return;
+                                const fd = new FormData();
+                                fd.append('workspace_id', String(workspace.id));
+                                fd.append('file', f);
+                                try {
+                                  const res = await apiFetch<{ media: MediaFileItem }>('/api/v1/media/upload', { method: 'POST', body: fd });
+                                  updateT({
+                                    custom_thumbnail_media_id: res.media.id,
+                                    custom_thumbnail_preview: res.media.stream_url,
+                                  });
+                                  pushToast('success', 'Thumbnail Siap', `${f.name} akan diunggah ke YouTube bersama video.`);
+                                } catch (err) {
+                                  pushToast('error', 'Upload Thumbnail Gagal', err instanceof Error ? err.message : 'Error');
+                                }
+                              }}
+                            />
+                          </label>
+                          {t.custom_thumbnail_preview && (
+                            <img src={t.custom_thumbnail_preview} alt="Thumbnail preview" className="h-12 w-auto rounded-lg border border-slate-700" />
+                          )}
+                        </div>
                       </div>
                     )}
 
