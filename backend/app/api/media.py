@@ -38,12 +38,17 @@ def _serialize_media(db: Session, m: MediaFile) -> dict:
     active_statuses: set[str] = set()
     seen_pp_ids: set[int] = set()
 
+    used_platforms: set[str] = set()
+    active_non_failed = {"Scheduled", "Queued", "Validating", "Processing", "Uploading", "Awaiting Platform Processing", "Published", "Awaiting Manual Publishing"}
+
     if post_ids:
         pps = db.query(PostPlatform).filter(PostPlatform.post_id.in_(post_ids)).all()
         for pp in pps:
             seen_pp_ids.add(pp.id)
             published_platforms.append({"platform": pp.platform, "status": pp.status})
             active_statuses.add(pp.status)
+            if pp.status in active_non_failed:
+                used_platforms.add(pp.platform)
 
     # Also check if this media file was used as a custom_thumbnail_path
     if m.file_path:
@@ -52,6 +57,8 @@ def _serialize_media(db: Session, m: MediaFile) -> dict:
             if pp.id not in seen_pp_ids:
                 published_platforms.append({"platform": pp.platform, "status": pp.status})
                 active_statuses.add(pp.status)
+                if pp.status in active_non_failed:
+                    used_platforms.add(pp.platform)
 
     if active_statuses & {"Published", "Awaiting Manual Publishing"}:
         usage_status = "published"
@@ -83,6 +90,7 @@ def _serialize_media(db: Session, m: MediaFile) -> dict:
         "thumbnail_url": f"/api/v1/media/{m.id}/thumbnail" if m.thumbnail_path else None,
         "stream_url": f"/api/v1/media/{m.id}/stream",
         "platform_badges": published_platforms,
+        "used_platforms": sorted(used_platforms),
         "usage_status": usage_status,
         "created_at": m.created_at.isoformat() if m.created_at else None,
     }

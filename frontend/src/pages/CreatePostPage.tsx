@@ -106,7 +106,13 @@ export function CreatePostPage({ workspace }: Props) {
   }, [workspace?.id]);
 
   const selectedMedia = mediaList.find((m) => m.id === selectedMediaId) || null;
-  const readyVideos = mediaList.filter((m) => m.media_kind === 'video' && m.usage_status === 'ready');
+  const enabledPlatforms = PLATFORMS.filter((p) => targets[p].enabled);
+  const readyVideos = mediaList.filter((m) => {
+    if (m.media_kind !== 'video') return false;
+    if (enabledPlatforms.length === 0) return m.usage_status === 'ready';
+    const used = m.used_platforms || [];
+    return enabledPlatforms.some((p) => !used.includes(p));
+  });
 
   const handleQuickUpload = async (files: FileList | null) => {
     if (!files || !files[0] || !workspace) return;
@@ -159,8 +165,6 @@ export function CreatePostPage({ workspace }: Props) {
       setAiLoading(false);
     }
   };
-
-  const enabledPlatforms = PLATFORMS.filter((p) => targets[p].enabled);
 
   const openReview = (action: 'draft' | 'publish_now' | 'schedule') => {
     if (enabledPlatforms.length === 0) {
@@ -262,12 +266,18 @@ export function CreatePostPage({ workspace }: Props) {
               onChange={(e) => setSelectedMediaId(e.target.value ? Number(e.target.value) : null)}
               className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs"
             >
-              <option value="">— Atau pilih video siap posting ({readyVideos.length}) —</option>
-              {readyVideos.map((m) => (
-                <option key={m.id} value={m.id}>
-                  {m.original_filename} ({m.aspect_ratio}, {formatDuration(m.duration_sec)})
-                </option>
-              ))}
+              <option value="">
+                — Atau pilih video siap posting ({readyVideos.length}) —
+              </option>
+              {readyVideos.map((m) => {
+                const used = m.used_platforms || [];
+                const suffix = used.length > 0 ? ` [Sudah: ${used.join(', ')}]` : '';
+                return (
+                  <option key={m.id} value={m.id}>
+                    {m.original_filename} ({m.aspect_ratio}, {formatDuration(m.duration_sec)}){suffix}
+                  </option>
+                );
+              })}
             </select>
 
             {selectedMedia && (

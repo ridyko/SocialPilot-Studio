@@ -140,8 +140,15 @@ export function CalendarPage({ workspace }: Props) {
           <div key={d} className="text-center text-[11px] font-semibold text-slate-400 py-1">{d}</div>
         ))}
         {daysToRender.map((day) => {
-          const dayKey = day.toISOString().slice(0, 10);
-          const dayEvents = events.filter((e) => e.scheduled_at && e.scheduled_at.slice(0, 10) === dayKey);
+          const pad = (n: number) => String(n).padStart(2, '0');
+          const dayKey = `${day.getFullYear()}-${pad(day.getMonth() + 1)}-${pad(day.getDate())}`;
+          const dayEvents = events.filter((e) => {
+            if (!e.scheduled_at) return false;
+            const evKey = new Date(e.scheduled_at).toLocaleDateString('en-CA', {
+              timeZone: workspace?.timezone || undefined,
+            });
+            return evKey === dayKey;
+          });
           return (
             <div
               key={dayKey}

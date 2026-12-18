@@ -34,6 +34,7 @@ interface Props {
 export function AnalyticsPage({ workspace }: Props) {
   const { pushToast } = useToast();
   const [days, setDays] = useState(30);
+  const [platformFilter, setPlatformFilter] = useState('');
   const [data, setData] = useState<AnalyticsData | null>(null);
   const [syncing, setSyncing] = useState(false);
 
@@ -65,11 +66,13 @@ export function AnalyticsPage({ workspace }: Props) {
 
   if (!data) return <p className="text-xs text-slate-500">Memuat analitik...</p>;
 
-  const chartData = Object.entries(data.by_platform).map(([plat, v]) => ({
-    platform: plat.toUpperCase(),
-    views: v.views ?? 0,
-    likes: v.likes ?? 0,
-  }));
+  const chartData = Object.entries(data.by_platform)
+    .filter(([plat]) => !platformFilter || plat === platformFilter)
+    .map(([plat, v]) => ({
+      platform: plat.toUpperCase(),
+      views: v.views ?? 0,
+      likes: v.likes ?? 0,
+    }));
 
   const metricCards = [
     { label: 'Total Views', value: data.totals.views ?? 'N/A' },
@@ -92,6 +95,13 @@ export function AnalyticsPage({ workspace }: Props) {
           </p>
         </div>
         <div className="flex items-center gap-2">
+          <select value={platformFilter} onChange={(e) => setPlatformFilter(e.target.value)} className="px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-xs">
+            <option value="">Semua Platform</option>
+            <option value="youtube">YouTube</option>
+            <option value="instagram">Instagram</option>
+            <option value="tiktok">TikTok</option>
+            <option value="facebook">Facebook</option>
+          </select>
           <select value={days} onChange={(e) => setDays(Number(e.target.value))} className="px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-xs">
             <option value={7}>7 Hari Terakhir</option>
             <option value={30}>30 Hari Terakhir</option>
@@ -138,7 +148,9 @@ export function AnalyticsPage({ workspace }: Props) {
 
         <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 space-y-3">
           <h3 className="text-sm font-semibold text-slate-900 dark:text-white">Status Ketersediaan Data per Platform</h3>
-          {Object.entries(data.by_platform).map(([plat, info]) => (
+          {Object.entries(data.by_platform)
+            .filter(([plat]) => !platformFilter || plat === platformFilter)
+            .map(([plat, info]) => (
             <div key={plat} className="rounded-xl border border-slate-100 dark:border-slate-800 p-3 text-xs">
               <div className="flex items-center justify-between font-semibold">
                 <span className="uppercase">{plat}</span>

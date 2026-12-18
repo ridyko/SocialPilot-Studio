@@ -35,6 +35,7 @@ const MODE_META = {
 export function QueuePages({ mode, workspace }: Props) {
   const { pushToast } = useToast();
   const [jobs, setJobs] = useState<UploadJobItem[]>([]);
+  const [platformFilter, setPlatformFilter] = useState('');
   const [paused, setPaused] = useState(false);
   const [loading, setLoading] = useState(true);
 
@@ -111,7 +112,18 @@ export function QueuePages({ mode, workspace }: Props) {
           <h2 className="text-2xl font-bold text-slate-900 dark:text-white">{meta.title}</h2>
           <p className="text-xs text-slate-500 mt-0.5">{meta.desc}</p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <select
+            value={platformFilter}
+            onChange={(e) => setPlatformFilter(e.target.value)}
+            className="px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-xs"
+          >
+            <option value="">Semua Platform</option>
+            <option value="youtube">YouTube</option>
+            <option value="instagram">Instagram</option>
+            <option value="tiktok">TikTok</option>
+            <option value="facebook">Facebook</option>
+          </select>
           <button
             onClick={loadJobs}
             className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-800 text-xs font-medium"
@@ -131,13 +143,15 @@ export function QueuePages({ mode, workspace }: Props) {
 
       {loading ? (
         <p className="text-xs text-slate-500">Memuat antrean...</p>
-      ) : jobs.length === 0 ? (
+      ) : jobs.filter((j) => !platformFilter || j.platform === platformFilter).length === 0 ? (
         <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-12 text-center text-sm text-slate-500">
           Tidak ada item pada {meta.title}.
         </div>
       ) : (
         <div className="space-y-3">
-          {jobs.map((j) => (
+          {jobs
+            .filter((j) => !platformFilter || j.platform === platformFilter)
+            .map((j) => (
             <div key={j.id} className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 space-y-3">
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div>

@@ -28,6 +28,7 @@ export function MediaLibraryPage({ workspace }: Props) {
   const [view, setView] = useState<'grid' | 'list'>('grid');
   const [search, setSearch] = useState('');
   const [aspectFilter, setAspectFilter] = useState('');
+  const [platformFilter, setPlatformFilter] = useState('');
   const [sort, setSort] = useState('newest');
   const [usageTab, setUsageTab] = useState<'videos' | 'thumbnails' | 'used' | 'all'>('videos');
   const [selectedIds, setSelectedIds] = useState<number[]>([]);
@@ -108,9 +109,19 @@ export function MediaLibraryPage({ workspace }: Props) {
     setSelectedIds((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
   };
 
-  const readyVideos = items.filter((m) => m.media_kind === 'video' && m.usage_status === 'ready');
-  const readyThumbnails = items.filter((m) => m.media_kind === 'image' && m.usage_status === 'ready');
-  const usedItems = items.filter((m) => m.usage_status !== 'ready');
+  const matchesPlatformFilter = (m: MediaFileItem) => {
+    if (!platformFilter) return true;
+    const [mode, plat] = platformFilter.split(':');
+    const used = m.used_platforms || [];
+    return mode === 'unposted' ? !used.includes(plat) : used.includes(plat);
+  };
+
+  const filteredByPlatform = items.filter(matchesPlatformFilter);
+  const readyVideos = filteredByPlatform.filter((m) =>
+    platformFilter.startsWith('unposted:') ? m.media_kind === 'video' : m.media_kind === 'video' && m.usage_status === 'ready'
+  );
+  const readyThumbnails = filteredByPlatform.filter((m) => m.media_kind === 'image' && m.usage_status === 'ready');
+  const usedItems = filteredByPlatform.filter((m) => m.usage_status !== 'ready');
   const visibleItems =
     usageTab === 'videos'
       ? readyVideos
@@ -118,7 +129,7 @@ export function MediaLibraryPage({ workspace }: Props) {
         ? readyThumbnails
         : usageTab === 'used'
           ? usedItems
-          : items;
+          : filteredByPlatform;
 
   return (
     <div className="space-y-6">
@@ -183,6 +194,21 @@ export function MediaLibraryPage({ workspace }: Props) {
             <option value="9:16">Vertical 9:16</option>
             <option value="16:9">Horizontal 16:9</option>
             <option value="1:1">Square 1:1</option>
+          </select>
+          <select
+            value={platformFilter}
+            onChange={(e) => setPlatformFilter(e.target.value)}
+            className="px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-xs"
+          >
+            <option value="">Semua Platform</option>
+            <option value="unposted:youtube">Belum di YouTube</option>
+            <option value="unposted:instagram">Belum di Instagram</option>
+            <option value="unposted:tiktok">Belum di TikTok</option>
+            <option value="unposted:facebook">Belum di Facebook</option>
+            <option value="posted:youtube">Sudah di YouTube</option>
+            <option value="posted:instagram">Sudah di Instagram</option>
+            <option value="posted:tiktok">Sudah di TikTok</option>
+            <option value="posted:facebook">Sudah di Facebook</option>
           </select>
           <select
             value={sort}

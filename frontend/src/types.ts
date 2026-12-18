@@ -93,6 +93,7 @@ export interface MediaFileItem {
   thumbnail_url: string | null;
   stream_url: string;
   platform_badges: Array<{ platform: string; status: string }>;
+  used_platforms: string[];
   usage_status: 'ready' | 'scheduled' | 'published';
   created_at: string;
 }
