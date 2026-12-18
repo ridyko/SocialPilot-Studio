@@ -1,6 +1,7 @@
 """Media Library API: upload, SHA-256 duplicate detection, FFprobe metadata, thumbnails, streaming, optional conversion."""
 from __future__ import annotations
 
+import asyncio
 import re
 import shutil
 import uuid
@@ -178,7 +179,7 @@ async def upload_media(
     finally:
         await file.close()
 
-    sha = compute_sha256(dest_path)
+    sha = await asyncio.to_thread(compute_sha256, dest_path)
     existing = db.query(MediaFile).filter(MediaFile.workspace_id == ws.id, MediaFile.sha256_hash == sha).first()
     if existing and not allow_duplicate:
         dest_path.unlink(missing_ok=True)
@@ -188,14 +189,14 @@ async def upload_media(
             "media": _serialize_media(db, existing),
         }
 
-    meta = probe_media(dest_path)
+    meta = await asyncio.to_thread(probe_media, dest_path)
     val_status, val_notes = validate_media(meta, orig_name)
     is_image = meta.get("is_image", False)
 
     thumb_path_str: Optional[str] = None
     if not is_image:
         thumb_path = settings.thumbnails_dir / f"{uuid.uuid4().hex}.jpg"
-        if generate_thumbnail(dest_path, thumb_path, timestamp_sec=1.0):
+        if await asyncio.to_thread(generate_thumbnail, dest_path, thumb_path, 1.0):
             thumb_path_str = str(thumb_path)
     else:
         thumb_path_str = str(dest_path)

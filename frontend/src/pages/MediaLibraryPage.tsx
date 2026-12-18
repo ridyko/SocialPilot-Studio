@@ -33,6 +33,7 @@ export function MediaLibraryPage({ workspace }: Props) {
   const [usageTab, setUsageTab] = useState<'videos' | 'thumbnails' | 'used' | 'all'>('videos');
   const [selectedIds, setSelectedIds] = useState<number[]>([]);
   const [uploading, setUploading] = useState(false);
+  const [uploadProgress, setUploadProgress] = useState<{ current: number; total: number; filename: string; pct: number } | null>(null);
   const [dragOver, setDragOver] = useState(false);
   const [previewItem, setPreviewItem] = useState<MediaFileItem | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -51,18 +52,46 @@ export function MediaLibraryPage({ workspace }: Props) {
     loadMedia();
   }, [workspace?.id, search, aspectFilter, sort]);
 
+  const uploadSingleWithProgress = (
+    formData: FormData,
+    onPct: (pct: number) => void
+  ): Promise<{ duplicate: boolean; message?: string }> =>
+    new Promise((resolve, reject) => {
+      const xhr = new XMLHttpRequest();
+      xhr.open('POST', '/api/v1/media/upload');
+      xhr.withCredentials = true;
+      const csrfMatch = document.cookie.match(/(^| )sp_csrf=([^;]+)/);
+      if (csrfMatch) xhr.setRequestHeader('X-CSRF-Token', decodeURIComponent(csrfMatch[2]));
+      xhr.upload.onprogress = (ev) => {
+        if (ev.lengthComputable) onPct(Math.round((ev.loaded / ev.total) * 100));
+      };
+      xhr.onload = () => {
+        try {
+          const data = JSON.parse(xhr.responseText || '{}');
+          if (xhr.status >= 200 && xhr.status < 300) resolve(data);
+          else reject(new Error(data.detail || `HTTP ${xhr.status}`));
+        } catch {
+          reject(new Error(`HTTP ${xhr.status}`));
+        }
+      };
+      xhr.onerror = () => reject(new Error('Koneksi terputus saat mengunggah file.'));
+      xhr.send(formData);
+    });
+
   const handleFiles = async (fileList: FileList | null) => {
     if (!fileList || !workspace) return;
+    const files = Array.from(fileList);
     setUploading(true);
     try {
-      for (const file of Array.from(fileList)) {
+      for (let i = 0; i < files.length; i++) {
+        const file = files[i];
+        setUploadProgress({ current: i + 1, total: files.length, filename: file.name, pct: 0 });
         const fd = new FormData();
         fd.append('workspace_id', String(workspace.id));
         fd.append('file', file);
-        const res = await apiFetch<{ duplicate: boolean; message?: string }>('/api/v1/media/upload', {
-          method: 'POST',
-          body: fd,
-        });
+        const res = await uploadSingleWithProgress(fd, (pct) =>
+          setUploadProgress({ current: i + 1, total: files.length, filename: file.name, pct })
+        );
         if (res.duplicate) {
           pushToast('warning', 'Duplikasi Terdeteksi', res.message);
         } else {
@@ -74,6 +103,7 @@ export function MediaLibraryPage({ workspace }: Props) {
       pushToast('error', 'Gagal Upload Media', err instanceof Error ? err.message : 'Error');
     } finally {
       setUploading(false);
+      setUploadProgress(null);
     }
   };
 
@@ -168,8 +198,17 @@ export function MediaLibraryPage({ workspace }: Props) {
         />
         <UploadCloud className="w-10 h-10 text-indigo-500 mx-auto mb-2" />
         <p className="text-sm font-semibold text-slate-900 dark:text-white">
-          {uploading ? 'Mengunggah & menganalisis dengan FFprobe...' : 'Drag & drop video/gambar di sini, atau klik untuk memilih'}
+          {uploading && uploadProgress
+            ? uploadProgress.pct < 100
+              ? `Mengunggah (${uploadProgress.current}/${uploadProgress.total}): ${uploadProgress.filename} — ${uploadProgress.pct}%`
+              : `Menganalisis dengan FFprobe (${uploadProgress.current}/${uploadProgress.total}): ${uploadProgress.filename}...`
+            : 'Drag & drop video/gambar di sini, atau klik untuk memilih'}
         </p>
+        {uploading && uploadProgress && (
+          <div className="max-w-md mx-auto mt-3 h-2 rounded-full bg-slate-200 dark:bg-slate-800 overflow-hidden">
+            <div className="h-full bg-indigo-600 transition-all duration-150" style={{ width: `${uploadProgress.pct}%` }} />
+          </div>
+        )}
         <p className="text-xs text-slate-500 mt-1">Mendukung MP4, MOV, MKV, WebM (9:16, 16:9, 1:1) & JPG/PNG</p>
       </div>
 
