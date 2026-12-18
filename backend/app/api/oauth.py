@@ -5,6 +5,7 @@ import secrets
 import time
 from datetime import datetime, timezone
 from typing import Optional
+from urllib.parse import quote, urlparse
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from fastapi.responses import RedirectResponse
@@ -248,10 +249,20 @@ def oauth_callback(
             connected_count += 1
 
         db.commit()
+        if connected_count == 0:
+            msg = (
+                "Akun Google yang dipilih tidak memiliki channel YouTube. "
+                "Pada layar 'Pilih akun atau akun bisnis', pilih Brand Account / nama channel-nya "
+                "(bukan profil email yang belum punya channel)."
+                if norm_provider == "youtube"
+                else f"Tidak ditemukan akun {norm_provider.title()} yang memenuhi syarat pada login ini."
+            )
+            return RedirectResponse(url=f"{front_accounts}&oauth_error={quote(msg)}")
+
         log_audit(db, action=f"oauth.{norm_provider}.connected", user_id=user_id, workspace_id=ws_id, details={"accounts": connected_count})
         return RedirectResponse(url=f"{front_accounts}&oauth_success={norm_provider}&count={connected_count}")
     except Exception as exc:
-        return RedirectResponse(url=f"{front_accounts}&oauth_error={str(exc)[:180]}")
+        return RedirectResponse(url=f"{front_accounts}&oauth_error={quote(str(exc)[:180])}")
 
 
 def _upsert_account(
