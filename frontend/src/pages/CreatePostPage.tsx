@@ -12,10 +12,11 @@ import {
 } from 'lucide-react';
 import { apiFetch, formatBytes, formatDuration } from '../lib/api';
 import { useToast } from '../components/ui/Toast';
-import type { MediaFileItem, SocialAccount, Workspace } from '../types';
+import type { MediaFileItem, PageId, SocialAccount, Workspace } from '../types';
 
 interface Props {
   workspace: Workspace | null;
+  onNavigate?: (page: PageId) => void;
 }
 
 const PLATFORMS = ['youtube', 'instagram', 'tiktok', 'facebook'] as const;
@@ -44,7 +45,7 @@ interface TargetState {
   scheduled_at: string;
 }
 
-export function CreatePostPage({ workspace }: Props) {
+export function CreatePostPage({ workspace, onNavigate }: Props) {
   const { pushToast } = useToast();
   const [mediaList, setMediaList] = useState<MediaFileItem[]>([]);
   const [accounts, setAccounts] = useState<SocialAccount[]>([]);
@@ -225,6 +226,9 @@ export function CreatePostPage({ workspace }: Props) {
         action === 'draft' ? 'Draft Disimpan' : action === 'schedule' ? 'Post Dijadwalkan' : 'Masuk Antrean Upload',
         `Berhasil memproses ${enabledPlatforms.length} target platform.`
       );
+      if (action !== 'draft' && onNavigate) {
+        onNavigate('queue');
+      }
     } catch (err) {
       pushToast('error', 'Gagal Menyimpan Post', err instanceof Error ? err.message : 'Error');
     } finally {

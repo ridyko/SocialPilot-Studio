@@ -274,7 +274,7 @@ function DashboardShell() {
 
         <main className="flex-1 p-4 lg:p-6 max-w-7xl w-full mx-auto">
           {page === 'overview' && <OverviewPage workspace={activeWorkspace} onNavigate={setPage} />}
-          {page === 'create-post' && <CreatePostPage workspace={activeWorkspace} />}
+          {page === 'create-post' && <CreatePostPage workspace={activeWorkspace} onNavigate={setPage} />}
           {page === 'media-library' && <MediaLibraryPage workspace={activeWorkspace} />}
           {page === 'calendar' && <CalendarPage workspace={activeWorkspace} />}
           {page === 'scheduled' && <QueuePages mode="scheduled" workspace={activeWorkspace} />}
