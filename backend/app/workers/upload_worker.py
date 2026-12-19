@@ -307,8 +307,13 @@ class UploadQueueWorker:
                     existing_session_uri=job.external_session_uri,
                 )
                 job.external_session_uri = res.get("session_uri")
+                notices = [res.get("notice", "")] if res.get("notice") else []
                 if pp.custom_thumbnail_path and res.get("video_id"):
-                    yt_client.upload_thumbnail(access_token, res["video_id"], Path(pp.custom_thumbnail_path))
+                    thumb_ok, thumb_msg = yt_client.upload_thumbnail_detail(
+                        access_token, res["video_id"], Path(pp.custom_thumbnail_path)
+                    )
+                    if not thumb_ok:
+                        notices.append(f"Thumbnail gagal dipasang: {thumb_msg}")
                 if pp.playlist_id and res.get("video_id"):
                     yt_client.add_video_to_playlist(access_token, pp.playlist_id, res["video_id"])
 
@@ -319,7 +324,7 @@ class UploadQueueWorker:
                     external_url=res["video_url"],
                     actual_privacy_status=res["actual_privacy_status"],
                     publish_state="published",
-                    platform_notice=res.get("notice", ""),
+                    platform_notice=" | ".join(n for n in notices if n),
                     raw_metadata_json=res.get("raw", {}),
                     published_at=datetime.now(timezone.utc),
                 )
