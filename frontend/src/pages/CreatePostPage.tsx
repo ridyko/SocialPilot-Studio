@@ -107,6 +107,7 @@ export function CreatePostPage({ workspace }: Props) {
 
   const selectedMedia = mediaList.find((m) => m.id === selectedMediaId) || null;
   const enabledPlatforms = PLATFORMS.filter((p) => targets[p].enabled);
+  const readyThumbnails = mediaList.filter((m) => m.media_kind === 'image' && !(m.used_platforms || []).includes('youtube'));
   const readyVideos = mediaList.filter((m) => {
     if (m.media_kind !== 'video') return false;
     if (enabledPlatforms.length === 0) return m.usage_status === 'ready';
@@ -433,10 +434,29 @@ export function CreatePostPage({ workspace }: Props) {
                             Made for Kids
                           </label>
                         </div>
-                        <div className="flex flex-wrap items-center gap-3 pt-1">
+                        <div className="flex flex-wrap items-center gap-2.5 pt-1">
+                          <select
+                            value={t.custom_thumbnail_media_id || ''}
+                            onChange={(e) => {
+                              const id = e.target.value ? Number(e.target.value) : null;
+                              const img = mediaList.find((m) => m.id === id);
+                              updateT({
+                                custom_thumbnail_media_id: id,
+                                custom_thumbnail_preview: img ? img.stream_url : null,
+                              });
+                            }}
+                            className="px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 max-w-[260px]"
+                          >
+                            <option value="">— Pilih Thumbnail dari Media Library ({readyThumbnails.length}) —</option>
+                            {readyThumbnails.map((img) => (
+                              <option key={img.id} value={img.id}>
+                                {img.original_filename}
+                              </option>
+                            ))}
+                          </select>
                           <label className="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg border border-dashed border-slate-300 dark:border-slate-700 cursor-pointer hover:border-indigo-500 bg-white dark:bg-slate-900">
                             <Upload className="w-3.5 h-3.5 text-indigo-500" />
-                            <span>{t.custom_thumbnail_media_id ? 'Ganti Custom Thumbnail' : 'Upload Custom Thumbnail (JPG/PNG)'}</span>
+                            <span>{t.custom_thumbnail_media_id ? 'Atau Upload Baru' : 'Atau Upload Baru (JPG/PNG)'}</span>
                             <input
                               type="file"
                               accept="image/jpeg,image/png"
@@ -449,6 +469,7 @@ export function CreatePostPage({ workspace }: Props) {
                                 fd.append('file', f);
                                 try {
                                   const res = await apiFetch<{ media: MediaFileItem }>('/api/v1/media/upload', { method: 'POST', body: fd });
+                                  setMediaList((prev) => [res.media, ...prev.filter((m) => m.id !== res.media.id)]);
                                   updateT({
                                     custom_thumbnail_media_id: res.media.id,
                                     custom_thumbnail_preview: res.media.stream_url,
@@ -461,7 +482,17 @@ export function CreatePostPage({ workspace }: Props) {
                             />
                           </label>
                           {t.custom_thumbnail_preview && (
-                            <img src={t.custom_thumbnail_preview} alt="Thumbnail preview" className="h-12 w-auto rounded-lg border border-slate-700" />
+                            <div className="flex items-center gap-1.5">
+                              <img src={t.custom_thumbnail_preview} alt="Thumbnail preview" className="h-12 w-auto rounded-lg border border-slate-700" />
+                              <button
+                                type="button"
+                                onClick={() => updateT({ custom_thumbnail_media_id: null, custom_thumbnail_preview: null })}
+                                className="px-1.5 py-0.5 rounded bg-slate-200 dark:bg-slate-800 text-[10px] hover:bg-rose-600 hover:text-white"
+                                title="Hapus pilihan thumbnail"
+                              >
+                                ×
+                              </button>
+                            </div>
                           )}
                         </div>
                       </div>
