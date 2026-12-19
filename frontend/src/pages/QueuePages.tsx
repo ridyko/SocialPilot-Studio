@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Pause, Play, RefreshCw, XCircle, ExternalLink, CheckCircle2, AlertTriangle, ImagePlus } from 'lucide-react';
+import { Pause, Play, RefreshCw, XCircle, ExternalLink, CheckCircle2, AlertTriangle, ImagePlus, CalendarClock, Trash2 } from 'lucide-react';
 import { apiFetch } from '../lib/api';
 import { useToast } from '../components/ui/Toast';
 import type { UploadJobItem, Workspace } from '../types';
@@ -38,6 +38,8 @@ export function QueuePages({ mode, workspace }: Props) {
   const [platformFilter, setPlatformFilter] = useState('');
   const [paused, setPaused] = useState(false);
   const [loading, setLoading] = useState(true);
+  const [editingJobId, setEditingJobId] = useState<number | null>(null);
+  const [editScheduleVal, setEditScheduleVal] = useState('');
 
   const meta = MODE_META[mode];
 
@@ -74,13 +76,50 @@ export function QueuePages({ mode, workspace }: Props) {
     }
   };
 
-  const cancelJob = async (id: number) => {
+  const deleteJob = async (id: number) => {
     try {
-      await apiFetch(`/api/v1/queue/${id}/cancel`, { method: 'POST' });
-      pushToast('info', 'Job Dibatalkan', `Job #${id} dibatalkan.`);
+      await apiFetch(`/api/v1/queue/${id}`, { method: 'DELETE' });
+      pushToast('info', 'Dihapus dari Antrean', `Job #${id} dibatalkan dan dihapus; video kembali siap diposting.`);
       await loadJobs();
     } catch (err) {
-      pushToast('error', 'Gagal Membatalkan', err instanceof Error ? err.message : 'Error');
+      pushToast('error', 'Gagal Menghapus', err instanceof Error ? err.message : 'Error');
+    }
+  };
+
+  const toDatetimeLocalInTz = (iso: string | null, tz?: string) => {
+    const d = iso ? new Date(iso) : new Date();
+    const parts = new Intl.DateTimeFormat('sv-SE', {
+      timeZone: tz || undefined,
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+      hour: '2-digit',
+      minute: '2-digit',
+      hour12: false,
+    }).formatToParts(d);
+    const get = (type: string) => parts.find((p) => p.type === type)?.value || '00';
+    return `${get('year')}-${get('month')}-${get('day')}T${get('hour')}:${get('minute')}`;
+  };
+
+  const saveReschedule = async (j: UploadJobItem) => {
+    if (!editScheduleVal) return;
+    try {
+      const res = await apiFetch<{ schedule_conflict: boolean }>(`/api/v1/posts/targets/${j.post_platform_id}/reschedule`, {
+        method: 'PATCH',
+        body: JSON.stringify({
+          scheduled_at: editScheduleVal,
+          timezone: workspace?.timezone || 'Asia/Jakarta',
+        }),
+      });
+      setEditingJobId(null);
+      pushToast(
+        res.schedule_conflict ? 'warning' : 'success',
+        res.schedule_conflict ? 'Jadwal Diperbarui (Ada Konflik Waktu)' : 'Jadwal Diperbarui',
+        `Job #${j.id} dijadwalkan ulang.`
+      );
+      await loadJobs();
+    } catch (err) {
+      pushToast('error', 'Gagal Edit Jadwal', err instanceof Error ? err.message : 'Error');
     }
   };
 
@@ -187,16 +226,65 @@ export function QueuePages({ mode, workspace }: Props) {
                       <RefreshCw className="w-3.5 h-3.5" /> Retry
                     </button>
                   )}
+                  {['Scheduled', 'Queued', 'Awaiting Approval', 'Cancelled'].includes(j.status) && (
+                    <button
+                      onClick={() => {
+                        if (editingJobId === j.id) {
+                          setEditingJobId(null);
+                        } else {
+                          setEditingJobId(j.id);
+                          setEditScheduleVal(toDatetimeLocalInTz(j.scheduled_for, workspace?.timezone));
+                        }
+                      }}
+                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-200 text-xs hover:border-indigo-500"
+                    >
+                      <CalendarClock className="w-3.5 h-3.5 text-indigo-500" /> Edit Jadwal
+                    </button>
+                  )}
                   {['Scheduled', 'Queued', 'Awaiting Approval'].includes(j.status) && (
                     <button
-                      onClick={() => cancelJob(j.id)}
+                      onClick={() => deleteJob(j.id)}
                       className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-rose-300 dark:border-rose-800 text-rose-600 dark:text-rose-400 text-xs"
                     >
                       <XCircle className="w-3.5 h-3.5" /> Batal
                     </button>
                   )}
+                  {['Cancelled', 'Failed'].includes(j.status) && (
+                    <button
+                      onClick={() => deleteJob(j.id)}
+                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-rose-300 dark:border-rose-800 text-rose-600 dark:text-rose-400 text-xs"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" /> Hapus
+                    </button>
+                  )}
                 </div>
               </div>
+
+              {editingJobId === j.id && (
+                <div className="flex flex-wrap items-center gap-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 p-2.5 text-xs">
+                  <span className="font-semibold text-slate-600 dark:text-slate-300">
+                    Jadwal baru ({workspace?.timezone || 'Asia/Jakarta'}):
+                  </span>
+                  <input
+                    type="datetime-local"
+                    value={editScheduleVal}
+                    onChange={(e) => setEditScheduleVal(e.target.value)}
+                    className="px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900"
+                  />
+                  <button
+                    onClick={() => saveReschedule(j)}
+                    className="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white font-semibold"
+                  >
+                    Simpan Jadwal
+                  </button>
+                  <button
+                    onClick={() => setEditingJobId(null)}
+                    className="px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700"
+                  >
+                    Tutup
+                  </button>
+                </div>
+              )}
 
               {/* Progress bar */}
               <div className="w-full h-1.5 bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden">

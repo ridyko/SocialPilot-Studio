@@ -140,3 +140,35 @@ def cancel_job(job_id: int, request: Request, db: Session = Depends(get_db), use
     db.commit()
     log_audit(db, action="queue.cancel", user_id=user.id, workspace_id=job.workspace_id, entity_type="upload_job", entity_id=job.id, ip_address=request.client.host if request.client else "local")
     return {"message": "Job berhasil dibatalkan.", "job": _serialize_job(db, job)}
+
+
+@router.delete("/{job_id}")
+def delete_job(job_id: int, request: Request, db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+    """Remove a non-published job from the queue and release its media back to Ready if unused."""
+    job = db.query(UploadJob).filter(UploadJob.id == job_id).first()
+    if not job:
+        raise HTTPException(status_code=404, detail="Job tidak ditemukan.")
+    if job.status in ("Published", "Uploading"):
+        raise HTTPException(status_code=400, detail=f"Job berstatus '{job.status}' tidak dapat dihapus.")
+
+    ws_id = job.workspace_id
+    pp = db.query(PostPlatform).filter(PostPlatform.id == job.post_platform_id).first()
+    db.delete(job)
+    db.flush()
+
+    if pp:
+        has_pub = db.query(PublishResult).filter(PublishResult.post_platform_id == pp.id).first()
+        other_jobs = db.query(UploadJob).filter(UploadJob.post_platform_id == pp.id).count()
+        if not has_pub and other_jobs == 0:
+            post_id = pp.post_id
+            db.delete(pp)
+            db.flush()
+            remaining_pps = db.query(PostPlatform).filter(PostPlatform.post_id == post_id).count()
+            if remaining_pps == 0:
+                post = db.query(Post).filter(Post.id == post_id).first()
+                if post:
+                    db.delete(post)
+
+    db.commit()
+    log_audit(db, action="queue.delete", user_id=user.id, workspace_id=ws_id, entity_type="upload_job", entity_id=job_id, ip_address=request.client.host if request.client else "local")
+    return {"message": "Job dibatalkan dan dihapus dari antrean."}
